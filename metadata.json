@@ -1,0 +1,6 @@
+{
+  "name": "Archivio Cifrato — La Ruota Cifrata",
+  "description": "Applicazione SPA con accesso tramite chiavi segrete, puzzle interattivo della Ruota Cifrata ed esportazione in PDF.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

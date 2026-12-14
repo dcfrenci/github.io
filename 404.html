@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Arcana — Pagina non trovata</title>
+    <style>
+      :root {
+        --bg: #070609;
+        --card: #100d15;
+        --brass: #c4a060;
+        --bone: #e8e0d2;
+        --ash: #9a90a2;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--bone);
+        font-family: Georgia, serif;
+      }
+      .card {
+        max-width: 360px;
+        width: 100%;
+        padding: 40px 28px;
+        background: var(--card);
+        border: 1px solid rgba(196, 160, 96, 0.3);
+        border-radius: 14px;
+        text-align: center;
+      }
+      h1 {
+        font-size: 22px;
+        letter-spacing: 0.14em;
+        color: var(--brass);
+        margin-bottom: 12px;
+      }
+      p {
+        font-family: system-ui, -apple-system, sans-serif;
+        font-size: 14px;
+        color: var(--ash);
+        margin-bottom: 24px;
+      }
+      a {
+        display: inline-block;
+        padding: 11px 22px;
+        border-radius: 8px;
+        background: linear-gradient(180deg, #b08b4c 0%, #8f6d34 100%);
+        color: #0b080d;
+        text-decoration: none;
+        font-weight: 700;
+        font-size: 13px;
+        letter-spacing: 0.12em;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <h1>ARCANA</h1>
+      <p>Percorso non trovato nell'archivio.</p>
+      <a id="home-link" href="./">TORNA ALL'ARCHIVIO</a>
+    </main>
+    <script>
+      (function () {
+        // Su github.io/<repo>/... calcola la radice corretta del sito
+        var parts = window.location.pathname.split('/').filter(Boolean);
+        var target = window.location.hostname.endsWith('github.io') && parts.length > 0
+          ? '/' + parts[0] + '/'
+          : '/';
+        document.getElementById('home-link').setAttribute('href', target);
+      })();
+    </script>
+  </body>
+</html>

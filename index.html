@@ -1,0 +1,1706 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Arcana — La Ruota Cifrata</title>
+    <meta name="description" content="Archivio esoterico a chiavi segrete con puzzle a 40 tessere della Ruota Cifrata ed esportazione PDF." />
+    <meta property="og:title" content="Arcana — La Ruota Cifrata" />
+    <meta property="og:description" content="Archivio esoterico a chiavi segrete con puzzle a 40 tessere della Ruota Cifrata ed esportazione PDF." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070609'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23c4a060' stroke-width='2.5'/%3E%3Cpath d='M12 32s8-12 20-12 20 12 20 12-8 12-20 12-20-12-20-12z' fill='none' stroke='%239f2b3e' stroke-width='2.5'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23c4a060'/%3E%3C/svg%3E"
+    />
+
+    <!-- Font: Cinzel (Titoli Tarocchi), Plus Jakarta Sans (UI essenziale), JetBrains Mono (Numeri/Codici) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- jsPDF ufficiale via CDN (cdnjs) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+
+    <style>
+      /* =====================================================================
+         DESIGN SYSTEM SPETTRALE · TEMA CARTE DA CARTOMANTE
+         ===================================================================== */
+      :root {
+        --bg-void: #070609;
+        --bg-card: #100d15;
+        --bg-elevated: #181320;
+        --bg-input: #0a080e;
+
+        --border-brass: rgba(196, 160, 96, 0.28);
+        --border-brass-soft: rgba(196, 160, 96, 0.12);
+        --border-crimson: rgba(159, 43, 62, 0.45);
+
+        --text-bone: #e8e0d2;
+        --text-ash: #9a90a2;
+        --text-mist: #5e5568;
+
+        --accent-brass: #c4a060;
+        --accent-brass-bright: #dfc084;
+        --accent-crimson: #9f2b3e;
+        --accent-crimson-glow: rgba(159, 43, 62, 0.28);
+
+        --state-ok: #5aa882;
+        --state-ok-bg: rgba(90, 168, 130, 0.12);
+        --state-err: #d16273;
+        --state-err-bg: rgba(159, 43, 62, 0.18);
+
+        --font-tarot: 'Cinzel', Georgia, serif;
+        --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+        --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+        --ease: cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        min-height: 100%;
+        background-color: var(--bg-void);
+        color: var(--text-bone);
+        font-family: var(--font-sans);
+        font-size: 15px;
+        line-height: 1.45;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      body {
+        background-image:
+          radial-gradient(ellipse 75% 55% at 50% 0%, rgba(159, 43, 62, 0.11), transparent 70%),
+          radial-gradient(circle at 50% 100%, rgba(196, 160, 96, 0.05), transparent 60%);
+        display: flex;
+        flex-direction: column;
+        overflow-x: hidden;
+      }
+
+      /* Nebbia spettrale ambientale animata via transform/opacity */
+      .spectral-mist {
+        position: fixed;
+        inset: -20%;
+        pointer-events: none;
+        z-index: 0;
+        background:
+          radial-gradient(circle at 25% 30%, rgba(196, 160, 96, 0.035), transparent 45%),
+          radial-gradient(circle at 75% 70%, rgba(159, 43, 62, 0.055), transparent 50%);
+        animation: mist-drift 18s ease-in-out infinite alternate;
+      }
+
+      @keyframes mist-drift {
+        0% { transform: translate3d(-1.5%, -1%, 0) scale(1); opacity: 0.75; }
+        100% { transform: translate3d(1.5%, 1.5%, 0) scale(1.04); opacity: 1; }
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--accent-brass);
+        outline-offset: 2px;
+      }
+
+      .view-screen {
+        position: relative;
+        z-index: 1;
+        display: none;
+        opacity: 0;
+        transform: translateY(6px);
+        transition: opacity 200ms var(--ease), transform 200ms var(--ease);
+      }
+
+      .view-screen.is-active {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+      }
+
+      .view-screen.is-visible {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      /* =====================================================================
+         CORNICE CARTA DA CARTOMANTE (Doppia cornice + ornamenti angolari)
+         ===================================================================== */
+      .tarot-card {
+        position: relative;
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-brass);
+        border-radius: 14px;
+        box-shadow:
+          0 28px 70px rgba(0, 0, 0, 0.72),
+          inset 0 0 40px rgba(0, 0, 0, 0.45);
+      }
+
+      .tarot-card::before {
+        content: '';
+        position: absolute;
+        inset: 8px;
+        border: 1px solid var(--border-brass-soft);
+        border-radius: 9px;
+        pointer-events: none;
+      }
+
+      .tarot-corner {
+        position: absolute;
+        width: 18px;
+        height: 18px;
+        pointer-events: none;
+        color: var(--accent-brass);
+        opacity: 0.65;
+      }
+
+      .tarot-corner.tl { top: 12px; left: 12px; }
+      .tarot-corner.tr { top: 12px; right: 12px; transform: scaleX(-1); }
+      .tarot-corner.bl { bottom: 12px; left: 12px; transform: scaleY(-1); }
+      .tarot-corner.br { bottom: 12px; right: 12px; transform: scale(-1, -1); }
+
+      /* =====================================================================
+         0. SCHERMATA INIZIALE BIANCA (NOME COGNOME)
+         ===================================================================== */
+      .white-gate {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        background-color: #ffffff;
+        color: #111827;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 16px;
+        opacity: 0;
+        transition: opacity 220ms var(--ease);
+      }
+
+      .white-gate.is-active {
+        display: flex;
+      }
+
+      .white-gate.is-visible {
+        opacity: 1;
+      }
+
+      .white-gate-form {
+        width: 100%;
+        max-width: 340px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .white-gate-label {
+        font-family: var(--font-sans);
+        font-size: 14px;
+        font-weight: 600;
+        color: #111827;
+      }
+
+      .white-gate-input {
+        width: 100%;
+        height: 46px;
+        padding: 0 14px;
+        background-color: #ffffff;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        font-family: var(--font-sans);
+        font-size: 15px;
+        color: #111827;
+        transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease);
+      }
+
+      .white-gate-input:focus {
+        outline: none;
+        border-color: #111827;
+        box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.1);
+      }
+
+      .white-gate-btn {
+        width: 100%;
+        min-height: 46px;
+        padding: 11px 20px;
+        background-color: #111827;
+        color: #ffffff;
+        border: none;
+        border-radius: 8px;
+        font-family: var(--font-sans);
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 150ms var(--ease), transform 120ms var(--ease);
+      }
+
+      .white-gate-btn:hover {
+        background-color: #1f2937;
+      }
+
+      .white-gate-btn:active {
+        transform: scale(0.99);
+      }
+
+      .white-gate-error {
+        display: none;
+        font-size: 13px;
+        color: #dc2626;
+      }
+
+      .white-gate-error.is-visible {
+        display: block;
+      }
+
+      /* =====================================================================
+         1. SCHERMATA ACCESSO (CARTA SIGILLATA)
+         ===================================================================== */
+      .login-wrapper {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 16px;
+      }
+
+      .login-card {
+        width: 100%;
+        max-width: 360px;
+        padding: 44px 30px 38px;
+        text-align: center;
+      }
+
+      .arcana-sigil {
+        width: 58px;
+        height: 58px;
+        margin: 0 auto 18px;
+        border-radius: 50%;
+        border: 1px solid var(--border-brass);
+        background: radial-gradient(circle, rgba(159, 43, 62, 0.2), transparent 72%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--accent-brass);
+      }
+
+      .login-title {
+        font-family: var(--font-tarot);
+        font-size: 28px;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        color: var(--text-bone);
+        margin-bottom: 28px;
+      }
+
+      .input-wrap {
+        position: relative;
+        margin-bottom: 14px;
+      }
+
+      .passcode-input {
+        width: 100%;
+        height: 46px;
+        background-color: var(--bg-input);
+        border: 1px solid var(--border-brass);
+        border-radius: 8px;
+        padding: 0 44px 0 14px;
+        font-family: var(--font-mono);
+        font-size: 14px;
+        letter-spacing: 0.14em;
+        text-align: center;
+        color: var(--text-bone);
+        transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease);
+      }
+
+      .passcode-input::placeholder {
+        color: var(--text-mist);
+        letter-spacing: 0.12em;
+      }
+
+      .passcode-input:focus {
+        outline: none;
+        border-color: var(--accent-brass-bright);
+        box-shadow: 0 0 0 3px rgba(196, 160, 96, 0.14);
+      }
+
+      .eye-btn {
+        position: absolute;
+        right: 4px;
+        top: 3px;
+        width: 40px;
+        height: 40px;
+        border: none;
+        background: transparent;
+        color: var(--text-mist);
+        border-radius: 6px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: color 150ms var(--ease);
+      }
+
+      .eye-btn:hover {
+        color: var(--text-bone);
+      }
+
+      .btn-tarot-primary {
+        width: 100%;
+        min-height: 46px;
+        padding: 11px 22px;
+        background: linear-gradient(180deg, #b08b4c 0%, #8f6d34 100%);
+        color: #0b080d;
+        border: 1px solid rgba(223, 192, 132, 0.45);
+        border-radius: 8px;
+        font-family: var(--font-tarot);
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        white-space: nowrap;
+        transition: filter 150ms var(--ease), transform 120ms var(--ease), opacity 150ms var(--ease);
+      }
+
+      .btn-tarot-primary:hover:not(:disabled) {
+        filter: brightness(1.1);
+      }
+
+      .btn-tarot-primary:active:not(:disabled) {
+        transform: scale(0.99);
+      }
+
+      .btn-tarot-primary:disabled {
+        background: var(--bg-elevated);
+        color: var(--text-mist);
+        border-color: var(--border-brass-soft);
+        cursor: not-allowed;
+        opacity: 0.6;
+      }
+
+      .btn-tarot-ghost {
+        min-height: 40px;
+        padding: 8px 16px;
+        background-color: var(--bg-elevated);
+        color: var(--text-bone);
+        border: 1px solid var(--border-brass);
+        border-radius: 8px;
+        font-family: var(--font-sans);
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: border-color 150ms var(--ease), background-color 150ms var(--ease), color 150ms var(--ease);
+      }
+
+      .btn-tarot-ghost:hover {
+        border-color: var(--accent-brass-bright);
+        background-color: #211a2b;
+      }
+
+      .btn-tarot-ghost[aria-pressed='true'] {
+        border-color: var(--accent-brass);
+        color: var(--accent-brass-bright);
+        background-color: rgba(196, 160, 96, 0.12);
+      }
+
+      .login-error {
+        display: none;
+        margin-top: 14px;
+        padding: 8px 12px;
+        border-radius: 6px;
+        background-color: var(--state-err-bg);
+        border: 1px solid var(--border-crimson);
+        color: var(--state-err);
+        font-size: 13px;
+      }
+
+      .login-error.is-visible {
+        display: block;
+      }
+
+      @keyframes shake {
+        0%, 100% { transform: translateX(0); }
+        25% { transform: translateX(-6px); }
+        50% { transform: translateX(6px); }
+        75% { transform: translateX(-4px); }
+      }
+
+      .shake {
+        animation: shake 260ms var(--ease);
+      }
+
+      /* =====================================================================
+         2. TOP BAR MINIMALE (3 zone pulite)
+         ===================================================================== */
+      .app-header {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background-color: rgba(7, 6, 9, 0.88);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--border-brass-soft);
+      }
+
+      .app-header-inner {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 10px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+      }
+
+      .header-brand {
+        font-family: var(--font-tarot);
+        font-size: 19px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        color: var(--accent-brass);
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .header-arcano {
+        font-family: var(--font-tarot);
+        font-size: 14px;
+        letter-spacing: 0.08em;
+        color: var(--text-ash);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      /* =====================================================================
+         3. PAGINA 1: PUZZLE 40 PEZZI (8 x 5) · LA RUOTA CIFRATA
+         ===================================================================== */
+      .page-main {
+        max-width: 1060px;
+        width: 100%;
+        margin: 0 auto;
+        padding: 26px 20px 44px;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+
+      .page-head {
+        text-align: center;
+        margin-bottom: 22px;
+      }
+
+      .page-numeral {
+        font-family: var(--font-tarot);
+        font-size: 13px;
+        letter-spacing: 0.22em;
+        color: var(--accent-brass);
+        margin-bottom: 4px;
+      }
+
+      .page-title {
+        font-family: var(--font-tarot);
+        font-size: clamp(1.65rem, 3.2vw, 2.35rem);
+        font-weight: 600;
+        letter-spacing: 0.07em;
+        color: var(--text-bone);
+        text-wrap: balance;
+      }
+
+      .wheel-stage {
+        width: 100%;
+        max-width: 820px;
+        padding: 24px;
+      }
+
+      /* Griglia 8 colonne x 5 righe = 40 pezzi esatti */
+      .puzzle-board {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 8 / 5;
+        background-color: #060508;
+        border: 1px solid var(--border-brass);
+        border-radius: 8px;
+        overflow: hidden;
+        user-select: none;
+        touch-action: manipulation;
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        grid-template-rows: repeat(5, 1fr);
+        gap: 2px;
+        padding: 2px;
+      }
+
+      .puzzle-piece {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        border: none;
+        padding: 0;
+        background: transparent;
+        cursor: grab;
+        display: block;
+        transition: transform 170ms var(--ease), opacity 170ms var(--ease);
+      }
+
+      .puzzle-board.is-solved {
+        gap: 0;
+        padding: 0;
+      }
+
+      .puzzle-piece-frame {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        border: 1px solid rgba(196, 160, 96, 0.22);
+        border-radius: 3px;
+        transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease), transform 150ms var(--ease);
+      }
+
+      .puzzle-board.is-solved .puzzle-piece-frame {
+        border-color: transparent;
+        border-radius: 0;
+      }
+
+      .puzzle-piece:hover:not(:disabled) .puzzle-piece-frame {
+        border-color: var(--accent-brass-bright);
+      }
+
+      .puzzle-piece.is-selected .puzzle-piece-frame {
+        border: 2px solid var(--accent-crimson);
+        box-shadow: 0 0 18px var(--accent-crimson-glow), inset 0 0 12px rgba(159, 43, 62, 0.35);
+        transform: scale(0.95);
+      }
+
+      .puzzle-piece.is-drag-over .puzzle-piece-frame {
+        border: 2px solid var(--accent-brass-bright);
+        box-shadow: inset 0 0 14px rgba(196, 160, 96, 0.35);
+      }
+
+      .puzzle-piece.is-dragging {
+        opacity: 0.45;
+        cursor: grabbing;
+      }
+
+      .puzzle-piece:disabled {
+        cursor: default;
+      }
+
+      .puzzle-piece canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      /* Barra controlli compatta sotto la carta */
+      .stage-toolbar {
+        margin-top: 18px;
+        padding-top: 16px;
+        border-top: 1px solid var(--border-brass-soft);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .stage-stats {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        font-family: var(--font-mono);
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+        color: var(--text-ash);
+      }
+
+      .stage-stats .stat-ok {
+        color: var(--state-ok);
+        font-weight: 600;
+      }
+
+      .stage-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .stage-actions .btn-tarot-primary {
+        width: auto;
+        min-height: 40px;
+        padding: 8px 18px;
+      }
+
+      .victory-strip {
+        display: none;
+        margin-top: 14px;
+        padding: 10px 14px;
+        border-radius: 8px;
+        background-color: var(--state-ok-bg);
+        border: 1px solid rgba(90, 168, 130, 0.35);
+        color: var(--state-ok);
+        font-family: var(--font-tarot);
+        font-size: 14px;
+        letter-spacing: 0.08em;
+        text-align: center;
+      }
+
+      .victory-strip.is-visible {
+        display: block;
+      }
+
+      /* =====================================================================
+         4. PAGINE 2-10: CARTE TAROCCHI PLACEHOLDER
+         ===================================================================== */
+      .arcana-card-view {
+        width: 100%;
+        max-width: 520px;
+        min-height: 500px;
+        padding: 44px 30px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        text-align: center;
+      }
+
+      .arcana-card-glyph {
+        width: 84px;
+        height: 84px;
+        border-radius: 50%;
+        border: 1px solid var(--border-brass);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--accent-brass);
+        background: radial-gradient(circle, rgba(159, 43, 62, 0.14), transparent 72%);
+      }
+
+      .arcana-card-slot {
+        width: 100%;
+        padding: 24px 16px;
+        border: 1px dashed var(--border-brass-soft);
+        border-radius: 8px;
+        color: var(--text-mist);
+        font-size: 13px;
+      }
+
+      .arcana-card-slot.is-message {
+        border: 1px solid var(--border-brass);
+        background-color: rgba(196, 160, 96, 0.06);
+        color: var(--accent-brass-bright);
+        font-family: var(--font-tarot);
+        font-size: 15.5px;
+        letter-spacing: 0.04em;
+        line-height: 1.65;
+        text-wrap: pretty;
+      }
+
+      .cipher-sequence {
+        margin-top: 20px;
+        padding-top: 18px;
+        border-top: 1px solid var(--border-brass-soft);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 12px 20px;
+        font-family: var(--font-mono);
+        font-size: 18px;
+        font-weight: 600;
+        color: var(--text-bone);
+      }
+
+      .cipher-word {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        white-space: nowrap;
+      }
+
+      .cipher-first {
+        text-decoration: underline;
+        text-underline-offset: 5px;
+        text-decoration-thickness: 2px;
+        color: var(--accent-brass-bright);
+      }
+
+      /* =====================================================================
+         RESPONSIVE & REDUCED MOTION
+         ===================================================================== */
+      @media (max-width: 640px) {
+        .app-header-inner {
+          padding: 10px 14px;
+        }
+
+        .header-arcano {
+          display: none;
+        }
+
+        .page-main {
+          padding: 18px 12px 36px;
+        }
+
+        .wheel-stage {
+          padding: 16px 12px;
+        }
+
+        .stage-toolbar {
+          flex-direction: column;
+          align-items: stretch;
+        }
+
+        .stage-stats {
+          justify-content: space-between;
+        }
+
+        .stage-actions {
+          justify-content: space-between;
+        }
+
+        .stage-actions .btn-tarot-primary {
+          flex: 1;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .spectral-mist {
+          animation: none;
+        }
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0.01ms !important;
+          animation-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="spectral-mist" aria-hidden="true"></div>
+
+    <!-- =====================================================================
+         SCHERMATA INIZIALE TUTTA BIANCA: NOME COGNOME
+         ===================================================================== -->
+    <main id="screen-gate" class="white-gate is-active is-visible" aria-label="Identificazione">
+      <form id="gate-form" class="white-gate-form" novalidate>
+        <label class="white-gate-label" for="fullname-input">Nome Cognome</label>
+        <input
+          id="fullname-input"
+          class="white-gate-input"
+          type="text"
+          autocomplete="name"
+          spellcheck="false"
+          required
+          autofocus
+        />
+        <button type="submit" class="white-gate-btn">Continua</button>
+        <div id="gate-error" class="white-gate-error" role="alert" aria-live="polite">
+          Nome Cognome non valido
+        </div>
+      </form>
+    </main>
+
+    <!-- =====================================================================
+         SCHERMATA 0: LOGIN / CARTA SIGILLATA
+         ===================================================================== -->
+    <main id="screen-login" class="view-screen" aria-label="Accesso">
+      <div class="login-wrapper">
+        <section class="tarot-card login-card">
+          <svg class="tarot-corner tl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 14V2h12M6 10V6h4"/></svg>
+          <svg class="tarot-corner tr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 14V2h12M6 10V6h4"/></svg>
+          <svg class="tarot-corner bl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 14V2h12M6 10V6h4"/></svg>
+          <svg class="tarot-corner br" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 14V2h12M6 10V6h4"/></svg>
+
+          <!-- Occhio e falce di luna -->
+          <div class="arcana-sigil" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 12s3.8-6 10-6 10 6 10 6-3.8 6-10 6-10-6-10-6z"></path>
+              <circle cx="12" cy="12" r="2.7"></circle>
+              <path d="M12 2v2M12 20v2"></path>
+            </svg>
+          </div>
+
+          <h1 class="login-title">ARCANA</h1>
+
+          <form id="login-form" novalidate>
+            <div class="input-wrap">
+              <input
+                id="passcode-input"
+                class="passcode-input"
+                type="password"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                placeholder="CHIAVE"
+                aria-label="Codice segreto"
+                required
+              />
+              <button
+                type="button"
+                id="toggle-passcode-btn"
+                class="eye-btn"
+                aria-label="Mostra codice"
+                aria-pressed="false"
+              >
+                <svg id="icon-eye-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                <svg id="icon-eye-closed" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="display: none;">
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+                  <line x1="1" y1="1" x2="23" y2="23"></line>
+                </svg>
+              </button>
+            </div>
+
+            <button type="submit" class="btn-tarot-primary">SVELA</button>
+
+            <div id="login-error" class="login-error" role="alert" aria-live="polite">
+              <span id="login-error-text">Chiave errata</span>
+            </div>
+          </form>
+        </section>
+      </div>
+    </main>
+
+    <!-- =====================================================================
+         SCHERMATA APPLICAZIONE SBLOCCATA (ROUTER 8 CARTE)
+         ===================================================================== -->
+    <div id="screen-app" class="view-screen">
+      <header class="app-header">
+        <div class="app-header-inner">
+          <span class="header-brand">ARCANA</span>
+          <span class="header-arcano" id="header-page-label">ARCANO I</span>
+          <button type="button" id="logout-btn" class="btn-tarot-ghost">Inserisci chiave</button>
+        </div>
+      </header>
+
+      <!-- PAGINA 1: ARCANO I (PUZZLE 40 PEZZI: 8x5) -->
+      <main id="page-1-container" class="page-main" style="display: none;">
+        <div class="page-head">
+          <h1 class="page-title">ARCANO I</h1>
+        </div>
+
+        <section class="tarot-card wheel-stage" aria-label="Puzzle 40 pezzi">
+          <svg class="tarot-corner tl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 14V2h12M6 10V6h4"/></svg>
+          <svg class="tarot-corner tr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 14V2h12M6 10V6h4"/></svg>
+          <svg class="tarot-corner bl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 14V2h12M6 10V6h4"/></svg>
+          <svg class="tarot-corner br" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 14V2h12M6 10V6h4"/></svg>
+
+          <div
+            id="puzzle-board"
+            class="puzzle-board"
+            role="grid"
+            aria-label="Puzzle 40 tessere della Ruota Cifrata"
+          ></div>
+
+          <div id="victory-banner" class="victory-strip" role="status" aria-live="polite">
+            A volte per andare avanti bisogna guardare indietro...
+          </div>
+
+          <div class="stage-toolbar">
+            <div class="stage-stats">
+              <span>Mosse: <strong id="move-counter">0</strong></span>
+              <span id="puzzle-progress">0/40</span>
+            </div>
+
+            <div class="stage-actions">
+              <button type="button" id="shuffle-btn" class="btn-tarot-ghost">Mescola</button>
+              <button type="button" id="download-pdf-btn" class="btn-tarot-primary" disabled>
+                Download
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- PAGINE 2-8: CARTE TAROCCHI -->
+      <main id="page-generic-container" class="page-main" style="display: none;">
+        <section class="tarot-card arcana-card-view">
+          <svg class="tarot-corner tl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 14V2h12M6 10V6h4"/></svg>
+          <svg class="tarot-corner tr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 14V2h12M6 10V6h4"/></svg>
+          <svg class="tarot-corner bl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 14V2h12M6 10V6h4"/></svg>
+          <svg class="tarot-corner br" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 14V2h12M6 10V6h4"/></svg>
+
+          <div>
+            <div class="page-numeral" id="generic-numeral">ARCANO II</div>
+            <h1 class="page-title" id="generic-title">La Luna Velata</h1>
+          </div>
+
+          <div class="arcana-card-glyph" aria-hidden="true">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </div>
+
+          <div class="arcana-card-slot" id="generic-custom-slot"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- =====================================================================
+         JAVASCRIPT INLINE (8 Chiavi, Ruota non-consecutiva, Puzzle 40 pezzi, PDF)
+         ===================================================================== -->
+    <script>
+      (function () {
+        'use strict';
+
+        /* ===================================================================
+           1. CONFIGURAZIONE DELLE 8 CHIAVI E CARTE (PAGINE 1 - 8)
+           -------------------------------------------------------------------
+           Modifica qui chiavi segrete, messaggi e contenuto delle carte.
+           =================================================================== */
+        const ACCESS_KEYS_CONFIG = {
+          SEGRETO: {
+            pageId: 1,
+            roman: 'ARCANO I',
+            title: '',
+            message: 'A volte per andare avanti bisogna guardare indietro...',
+            isCustomPuzzlePage: true,
+          },
+          JSBRVK: {
+            pageId: 2,
+            roman: 'ARCANO II',
+            title: '',
+            message: 'La conoscenza è la chiave che apre ogni porta...',
+            cipherPhrase: 'biblioteca scientifica interdipartimentale',
+          },
+          BSI: {
+            pageId: 3,
+            roman: 'ARCANO III',
+            title: '',
+            message: 'Risultati complessi derivano dalla combinazione... DB14584',
+          },
+          CHIAVE4: {
+            pageId: 4,
+            roman: 'ARCANO IV',
+            title: '',
+            message: 'Non tutte le rose sbocciano in un giardino, e spesso le più note passano inosservate...',
+          },
+          DUOMO: {
+            pageId: 5,
+            roman: 'ARCANO V',
+            title: '',
+            message:
+              "Ti aspetto da tempo, ma non avere fretta: qui il tempo non scorre, e io non mi muovo. Ricordo ancora la soglia colma di fiori, dove i miei passi piegavano a destra, verso la chiesa. Attraversavo poi il silenzio delle colonne e degli archi vegliati dai GALL.N., oltrepassavo il pino e svoltavo ancora a destra. Sotto il portico amavo sostare un istante per cercare il sole, prima di voltarmi un'ultima volta e raggiungere il luogo in cui ancora ti attendo. Un tempo, ma per molto tempo, fui una contessa...",
+          },
+          'MARIA ADELAIDE SALIMBENI': {
+            pageId: 6,
+            roman: 'ARCANO VI',
+            title: '',
+            message: 'La strada verso il futuro si rivela solo a chi volge le spalle al passato...',
+          },
+          MASERATI: {
+            pageId: 7,
+            roman: 'ARCANO VII',
+            title: '',
+            message: 'Il dono è già qui, ma non tutti hanno gli occhi per riconoscerlo...',
+          },
+          INFINITO: {
+            pageId: 8,
+            roman: 'ARCANO VIII',
+            title: '',
+            message: '... ... ...',
+          },
+        };
+
+        /* ===================================================================
+           2. SEQUENZE MESCOLATE NON CONSECUTIVE (LETTERE A-Z E NUMERI 1-26)
+           -------------------------------------------------------------------
+           Nessuna lettera adiacente è consecutiva nell'alfabeto.
+           Nessun numero adiacente è consecutivo (+1 / -1).
+           =================================================================== */
+        const WHEEL_LETTERS = [
+          'K', 'D', 'W', 'G', 'T', 'B', 'Q', 'Y', 'M', 'E', 'Z', 'H', 'U',
+          'C', 'P', 'I', 'X', 'F', 'S', 'A', 'N', 'V', 'J', 'R', 'L', 'O',
+        ];
+
+        const WHEEL_NUMBERS = [
+          17, 4, 23, 9, 26, 12, 2, 19, 7, 25, 14, 1, 21,
+          10, 3, 16, 8, 24, 5, 18, 11, 22, 6, 15, 20, 13,
+        ];
+
+        /* ===================================================================
+           3. RIFERIMENTI DOM & STATO
+           =================================================================== */
+        const COLS = 8;
+        const ROWS = 5;
+        const TOTAL_PIECES = COLS * ROWS; // 40 pezzi
+
+        const screenGate = document.getElementById('screen-gate');
+        const gateForm = document.getElementById('gate-form');
+        const fullnameInput = document.getElementById('fullname-input');
+        const gateError = document.getElementById('gate-error');
+
+        const screenLogin = document.getElementById('screen-login');
+        const screenApp = document.getElementById('screen-app');
+        const loginForm = document.getElementById('login-form');
+        const passcodeInput = document.getElementById('passcode-input');
+        const togglePasscodeBtn = document.getElementById('toggle-passcode-btn');
+        const iconEyeOpen = document.getElementById('icon-eye-open');
+        const iconEyeClosed = document.getElementById('icon-eye-closed');
+        const loginError = document.getElementById('login-error');
+        const loginErrorText = document.getElementById('login-error-text');
+        const logoutBtn = document.getElementById('logout-btn');
+
+        const headerPageLabel = document.getElementById('header-page-label');
+        const page1Container = document.getElementById('page-1-container');
+        const pageGenericContainer = document.getElementById('page-generic-container');
+        const genericNumeral = document.getElementById('generic-numeral');
+        const genericTitle = document.getElementById('generic-title');
+        const genericCustomSlot = document.getElementById('generic-custom-slot');
+
+        const puzzleBoardEl = document.getElementById('puzzle-board');
+        const moveCounterEl = document.getElementById('move-counter');
+        const puzzleProgressEl = document.getElementById('puzzle-progress');
+        const victoryBanner = document.getElementById('victory-banner');
+        const shuffleBtn = document.getElementById('shuffle-btn');
+        const downloadPdfBtn = document.getElementById('download-pdf-btn');
+
+        let activePageId = null;
+
+        // board[slotIndex] = pieceId (0..39)
+        let board = [];
+        let pieceCanvases = [];
+        let selectedSlot = null;
+        let dragSourceSlot = null;
+        let moves = 0;
+        let isSolved = false;
+
+        /* ===================================================================
+           4. DISEGNO RUOTA CIFRATA CARTOMANTE (Canvas 1280x800 per 8x5 pezzi)
+           =================================================================== */
+        function renderCipherWheelCanvas(width, height, lightPrintMode) {
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+
+          const cx = width / 2;
+          const cy = height / 2;
+          const minDim = Math.min(width, height);
+          const outerR = minDim * 0.44;
+          const midR = minDim * 0.33;
+          const innerR = minDim * 0.22;
+          const hubR = minDim * 0.105;
+
+          const p = lightPrintMode
+            ? {
+                bg: '#FFFFFF',
+                cardLine: '#1F1B24',
+                ringOuter: '#FAF8F5',
+                ringInner: '#F2EDE4',
+                hubBg: '#FFFFFF',
+                brass: '#8A6628',
+                crimson: '#7E1E2E',
+                letter: '#141118',
+                number: '#7E1E2E',
+                sectorAlt: 'rgba(138, 102, 40, 0.05)',
+                radial: 'rgba(31, 27, 36, 0.24)',
+              }
+            : {
+                bg: '#0C0910',
+                cardLine: 'rgba(196, 160, 96, 0.42)',
+                ringOuter: '#15101C',
+                ringInner: '#100C16',
+                hubBg: '#09070C',
+                brass: '#C4A060',
+                crimson: '#9F2B3E',
+                letter: '#EDE4D5',
+                number: '#DFC084',
+                sectorAlt: 'rgba(196, 160, 96, 0.045)',
+                radial: 'rgba(196, 160, 96, 0.28)',
+              };
+
+          // Sfondo completo
+          ctx.fillStyle = p.bg;
+          ctx.fillRect(0, 0, width, height);
+
+          // Cornice esterna da carta da cartomante (doppia linea + mezze lune negli angoli)
+          const pad = minDim * 0.032;
+          ctx.strokeStyle = p.cardLine;
+          ctx.lineWidth = Math.max(1.5, minDim * 0.0028);
+          ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2);
+
+          const pad2 = minDim * 0.046;
+          ctx.strokeStyle = lightPrintMode ? 'rgba(138, 102, 40, 0.35)' : 'rgba(196, 160, 96, 0.18)';
+          ctx.lineWidth = Math.max(1, minDim * 0.0018);
+          ctx.strokeRect(pad2, pad2, width - pad2 * 2, height - pad2 * 2);
+
+          // Stelle/fasi lunari ai 4 angoli per dare identità unica ai tasselli perimetrali
+          const cornerOffsets = [
+            [pad2 + minDim * 0.055, pad2 + minDim * 0.055, 0],
+            [width - pad2 - minDim * 0.055, pad2 + minDim * 0.055, 1],
+            [pad2 + minDim * 0.055, height - pad2 - minDim * 0.055, 2],
+            [width - pad2 - minDim * 0.055, height - pad2 - minDim * 0.055, 3],
+          ];
+          cornerOffsets.forEach(([x, y, idx]) => {
+            ctx.save();
+            ctx.strokeStyle = p.brass;
+            ctx.fillStyle = p.brass;
+            ctx.lineWidth = Math.max(1.2, minDim * 0.0022);
+            const r = minDim * 0.022;
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Stella a 4 punte o falce di luna distinta per angolo
+            ctx.beginPath();
+            if (idx % 2 === 0) {
+              ctx.arc(x, y, r * 0.55, 0.3, Math.PI * 1.6);
+              ctx.stroke();
+            } else {
+              ctx.moveTo(x - r * 0.65, y);
+              ctx.lineTo(x + r * 0.65, y);
+              ctx.moveTo(x, y - r * 0.65);
+              ctx.lineTo(x, y + r * 0.65);
+              ctx.stroke();
+            }
+            ctx.restore();
+          });
+
+          // Bagliore spettrale centrale dietro la ruota
+          if (!lightPrintMode) {
+            const glow = ctx.createRadialGradient(cx, cy, innerR * 0.5, cx, cy, outerR * 1.12);
+            glow.addColorStop(0, 'rgba(159, 43, 62, 0.18)');
+            glow.addColorStop(0.7, 'rgba(196, 160, 96, 0.06)');
+            glow.addColorStop(1, 'transparent');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(cx, cy, outerR * 1.12, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Anello esterno (Lettere non consecutive)
+          ctx.beginPath();
+          ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+          ctx.fillStyle = p.ringOuter;
+          ctx.fill();
+          ctx.lineWidth = Math.max(2, minDim * 0.0045);
+          ctx.strokeStyle = p.brass;
+          ctx.stroke();
+
+          // Anello filettato decorativo esterno
+          ctx.beginPath();
+          ctx.arc(cx, cy, outerR - minDim * 0.012, 0, Math.PI * 2);
+          ctx.lineWidth = Math.max(1, minDim * 0.0016);
+          ctx.strokeStyle = p.radial;
+          ctx.stroke();
+
+          // Anello interno (Numeri non consecutivi)
+          ctx.beginPath();
+          ctx.arc(cx, cy, midR, 0, Math.PI * 2);
+          ctx.fillStyle = p.ringInner;
+          ctx.fill();
+          ctx.lineWidth = Math.max(1.8, minDim * 0.0038);
+          ctx.strokeStyle = p.brass;
+          ctx.stroke();
+
+          // Cerchio interno
+          ctx.beginPath();
+          ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+          ctx.fillStyle = p.bg;
+          ctx.fill();
+          ctx.lineWidth = Math.max(1.8, minDim * 0.0038);
+          ctx.strokeStyle = p.crimson;
+          ctx.stroke();
+
+          // 26 Settori con lettere e numeri NON consecutivi
+          const total = 26;
+          const step = (Math.PI * 2) / total;
+          const startOffset = -Math.PI / 2 - step / 2;
+
+          for (let i = 0; i < total; i++) {
+            const angleLine = startOffset + i * step;
+            const angleMid = angleLine + step / 2;
+            const letter = WHEEL_LETTERS[i];
+            const numStr = String(WHEEL_NUMBERS[i]);
+
+            if (i % 2 === 0) {
+              ctx.save();
+              ctx.beginPath();
+              ctx.arc(cx, cy, outerR - 1, angleLine, angleLine + step);
+              ctx.arc(cx, cy, innerR + 1, angleLine + step, angleLine, true);
+              ctx.closePath();
+              ctx.fillStyle = p.sectorAlt;
+              ctx.fill();
+              ctx.restore();
+            }
+
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(angleLine) * innerR, cy + Math.sin(angleLine) * innerR);
+            ctx.lineTo(cx + Math.cos(angleLine) * outerR, cy + Math.sin(angleLine) * outerR);
+            ctx.strokeStyle = p.radial;
+            ctx.lineWidth = Math.max(1, minDim * 0.002);
+            ctx.stroke();
+
+            // Lettera
+            ctx.save();
+            const letterR = (outerR + midR) / 2 - minDim * 0.003;
+            ctx.translate(cx + Math.cos(angleMid) * letterR, cy + Math.sin(angleMid) * letterR);
+            ctx.rotate(angleMid + Math.PI / 2);
+            ctx.fillStyle = p.letter;
+            ctx.font = `600 ${Math.round(minDim * 0.04)}px "Cinzel", Georgia, serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(letter, 0, 0);
+            ctx.restore();
+
+            // Numero
+            ctx.save();
+            const numR = (midR + innerR) / 2;
+            ctx.translate(cx + Math.cos(angleMid) * numR, cy + Math.sin(angleMid) * numR);
+            ctx.rotate(angleMid + Math.PI / 2);
+            ctx.fillStyle = p.number;
+            ctx.font = `600 ${Math.round(minDim * 0.032)}px "JetBrains Mono", monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(numStr, 0, 0);
+            ctx.restore();
+          }
+
+          // Raggi esoterici interni (8 punte)
+          ctx.save();
+          ctx.strokeStyle = p.radial;
+          ctx.lineWidth = Math.max(1, minDim * 0.002);
+          for (let k = 0; k < 8; k++) {
+            const a = (Math.PI / 4) * k;
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(a) * (hubR + minDim * 0.008), cy + Math.sin(a) * (hubR + minDim * 0.008));
+            ctx.lineTo(cx + Math.cos(a) * (innerR - minDim * 0.014), cy + Math.sin(a) * (innerR - minDim * 0.014));
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          // Hub centrale con Occhio Esoterico
+          ctx.beginPath();
+          ctx.arc(cx, cy, hubR, 0, Math.PI * 2);
+          ctx.fillStyle = p.hubBg;
+          ctx.fill();
+          ctx.lineWidth = Math.max(2, minDim * 0.004);
+          ctx.strokeStyle = p.brass;
+          ctx.stroke();
+
+          ctx.save();
+          ctx.strokeStyle = p.crimson;
+          ctx.lineWidth = Math.max(1.8, minDim * 0.0032);
+          ctx.beginPath();
+          ctx.moveTo(cx - hubR * 0.62, cy);
+          ctx.quadraticCurveTo(cx, cy - hubR * 0.56, cx + hubR * 0.62, cy);
+          ctx.quadraticCurveTo(cx, cy + hubR * 0.56, cx - hubR * 0.62, cy);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(cx, cy, hubR * 0.24, 0, Math.PI * 2);
+          ctx.strokeStyle = p.brass;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(cx, cy, hubR * 0.09, 0, Math.PI * 2);
+          ctx.fillStyle = p.crimson;
+          ctx.fill();
+          ctx.restore();
+
+          return canvas;
+        }
+
+        /* ===================================================================
+           5. LOGICA PUZZLE 40 PEZZI (8x5 DRAG & DROP + CLICK TO SWAP)
+           =================================================================== */
+        function buildPuzzlePieces() {
+          const master = renderCipherWheelCanvas(1280, 800, false);
+          const sliceW = master.width / COLS; // 160
+          const sliceH = master.height / ROWS; // 160
+          pieceCanvases = [];
+
+          for (let pieceId = 0; pieceId < TOTAL_PIECES; pieceId++) {
+            const row = Math.floor(pieceId / COLS);
+            const col = pieceId % COLS;
+
+            const c = document.createElement('canvas');
+            c.width = sliceW;
+            c.height = sliceH;
+            c.getContext('2d').drawImage(
+              master,
+              col * sliceW,
+              row * sliceH,
+              sliceW,
+              sliceH,
+              0,
+              0,
+              sliceW,
+              sliceH
+            );
+            pieceCanvases[pieceId] = c;
+          }
+        }
+
+        function countCorrectPieces() {
+          let ok = 0;
+          for (let i = 0; i < TOTAL_PIECES; i++) {
+            if (board[i] === i) ok++;
+          }
+          return ok;
+        }
+
+        function shuffleBoard() {
+          board = Array.from({ length: TOTAL_PIECES }, (_, i) => i);
+          // Fisher-Yates shuffle
+          for (let i = TOTAL_PIECES - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = board[i];
+            board[i] = board[j];
+            board[j] = tmp;
+          }
+          if (countCorrectPieces() === TOTAL_PIECES) {
+            const tmp = board[0];
+            board[0] = board[1];
+            board[1] = tmp;
+          }
+          selectedSlot = null;
+          dragSourceSlot = null;
+          moves = 0;
+          isSolved = false;
+          renderPuzzleGrid();
+        }
+
+        function swapSlots(slotA, slotB) {
+          if (isSolved || slotA === slotB) return;
+          const tmp = board[slotA];
+          board[slotA] = board[slotB];
+          board[slotB] = tmp;
+
+          moves += 1;
+          selectedSlot = null;
+          dragSourceSlot = null;
+
+          if (countCorrectPieces() === TOTAL_PIECES) {
+            isSolved = true;
+          }
+
+          renderPuzzleGrid();
+        }
+
+        function renderPuzzleGrid() {
+          puzzleBoardEl.innerHTML = '';
+
+          for (let slot = 0; slot < TOTAL_PIECES; slot++) {
+            const pieceId = board[slot];
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'puzzle-piece';
+            btn.disabled = isSolved;
+            btn.draggable = !isSolved;
+            btn.setAttribute('aria-label', `Tessera ${pieceId + 1}`);
+
+            if (selectedSlot === slot) {
+              btn.classList.add('is-selected');
+            }
+
+            const frame = document.createElement('div');
+            frame.className = 'puzzle-piece-frame';
+
+            const canvasCopy = pieceCanvases[pieceId];
+            frame.appendChild(canvasCopy);
+
+            btn.appendChild(frame);
+
+            // Click/Tap per selezionare e scambiare
+            btn.addEventListener('click', () => {
+              if (isSolved) return;
+              if (selectedSlot === null) {
+                selectedSlot = slot;
+                renderPuzzleGrid();
+              } else if (selectedSlot === slot) {
+                selectedSlot = null;
+                renderPuzzleGrid();
+              } else {
+                swapSlots(selectedSlot, slot);
+              }
+            });
+
+            // Drag & Drop desktop
+            btn.addEventListener('dragstart', (e) => {
+              if (isSolved) {
+                e.preventDefault();
+                return;
+              }
+              dragSourceSlot = slot;
+              selectedSlot = null;
+              btn.classList.add('is-dragging');
+              if (e.dataTransfer) {
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', String(slot));
+              }
+            });
+
+            btn.addEventListener('dragend', () => {
+              btn.classList.remove('is-dragging');
+              dragSourceSlot = null;
+              document.querySelectorAll('.is-drag-over').forEach((el) => el.classList.remove('is-drag-over'));
+            });
+
+            btn.addEventListener('dragover', (e) => {
+              if (isSolved || dragSourceSlot === null || dragSourceSlot === slot) return;
+              e.preventDefault();
+              btn.classList.add('is-drag-over');
+            });
+
+            btn.addEventListener('dragleave', () => {
+              btn.classList.remove('is-drag-over');
+            });
+
+            btn.addEventListener('drop', (e) => {
+              e.preventDefault();
+              btn.classList.remove('is-drag-over');
+              if (dragSourceSlot !== null && dragSourceSlot !== slot) {
+                swapSlots(dragSourceSlot, slot);
+              }
+            });
+
+            puzzleBoardEl.appendChild(btn);
+          }
+
+          // Aggiorna contatori e stato sblocco
+          const correctCount = countCorrectPieces();
+          moveCounterEl.textContent = String(moves);
+          puzzleProgressEl.textContent = `${correctCount}/${TOTAL_PIECES}`;
+          puzzleProgressEl.classList.toggle('stat-ok', isSolved);
+          puzzleBoardEl.classList.toggle('is-solved', isSolved);
+
+          victoryBanner.classList.toggle('is-visible', isSolved);
+          downloadPdfBtn.disabled = !isSolved;
+        }
+
+        /* ===================================================================
+           7. ESPORTAZIONE PDF TRAMITE jsPDF (Con la Ruota mescolata)
+           =================================================================== */
+        function exportWheelToPdf() {
+          if (!isSolved) return;
+          if (!window.jspdf || !window.jspdf.jsPDF) return;
+
+          const { jsPDF } = window.jspdf;
+          const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+          doc.setTextColor(20, 17, 24);
+          doc.setFont('times', 'bold');
+          doc.setFontSize(20);
+          doc.text('ARCANO I', 105, 22, { align: 'center' });
+
+          doc.setDrawColor(138, 102, 40);
+          doc.setLineWidth(0.4);
+          doc.line(25, 27, 185, 27);
+
+          const printCanvas = renderCipherWheelCanvas(1280, 800, true);
+          const dataUrl = printCanvas.toDataURL('image/png');
+          doc.addImage(dataUrl, 'PNG', 21, 35, 168, 105);
+
+          // Tabella di corrispondenza ordinata A-Z (mostrando i numeri mescolati associati)
+          const mapPairs = WHEEL_LETTERS.map((letter, idx) => ({
+            letter,
+            num: WHEEL_NUMBERS[idx],
+          })).sort((a, b) => a.letter.localeCompare(b.letter));
+
+          doc.setFont('courier', 'bold');
+          doc.setFontSize(10);
+          doc.setTextColor(30, 26, 36);
+
+          const cols = 7;
+          const startX = 22;
+          const startY = 160;
+          const colW = 24;
+          const rowH = 9.5;
+
+          for (let i = 0; i < mapPairs.length; i++) {
+            const r = Math.floor(i / cols);
+            const c = i % cols;
+            const x = startX + c * colW;
+            const y = startY + r * rowH;
+            const numStr = String(mapPairs[i].num).padStart(2, '0');
+
+            doc.setDrawColor(210, 200, 185);
+            doc.rect(x, y - 5.5, colW - 2, 7.5);
+            doc.text(`${mapPairs[i].letter} = ${numStr}`, x + 3, y);
+          }
+
+          doc.setFont('times', 'italic');
+          doc.setFontSize(9);
+          doc.setTextColor(120, 110, 125);
+          doc.text(`Arcana · ${moves} mosse`, 105, 278, { align: 'center' });
+
+          doc.save('ruota-cifrata.pdf');
+        }
+
+        /* ===================================================================
+           8. ROUTER & LOGIN
+           =================================================================== */
+        function switchView(showEl, hideEl) {
+          hideEl.classList.remove('is-visible');
+          hideEl.classList.remove('is-active');
+          showEl.classList.add('is-active');
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => showEl.classList.add('is-visible'));
+          });
+        }
+
+        function buildVowelConsonantSequence(phrase) {
+          const container = document.createElement('div');
+          container.className = 'cipher-sequence';
+          const vowels = new Set(['a', 'e', 'i', 'o', 'u', 'à', 'è', 'é', 'ì', 'ò', 'ù']);
+
+          phrase
+            .trim()
+            .split(/\s+/)
+            .forEach((word) => {
+              const wordEl = document.createElement('span');
+              wordEl.className = 'cipher-word';
+
+              Array.from(word).forEach((ch, idx) => {
+                const symbol = vowels.has(ch.toLowerCase()) ? '+' : '-';
+                const span = document.createElement('span');
+                if (idx === 0) {
+                  span.className = 'cipher-first';
+                }
+                span.textContent = symbol;
+                wordEl.appendChild(span);
+              });
+
+              container.appendChild(wordEl);
+            });
+
+          return container;
+        }
+
+        function openPageByConfig(config) {
+          activePageId = config.pageId;
+          headerPageLabel.textContent = config.title
+            ? `${config.roman} · ${config.title.toUpperCase()}`
+            : config.roman;
+
+          if (config.isCustomPuzzlePage) {
+            pageGenericContainer.style.display = 'none';
+            page1Container.style.display = 'flex';
+            victoryBanner.textContent = config.message || '';
+            if (pieceCanvases.length === 0) {
+              buildPuzzlePieces();
+            }
+            shuffleBoard();
+          } else {
+            page1Container.style.display = 'none';
+            pageGenericContainer.style.display = 'flex';
+            genericNumeral.textContent = config.roman;
+            genericTitle.textContent = config.title || '';
+            genericTitle.style.display = config.title ? 'block' : 'none';
+            if (config.message) {
+              genericCustomSlot.classList.add('is-message');
+              genericCustomSlot.textContent = config.message;
+              if (config.cipherPhrase) {
+                genericCustomSlot.appendChild(buildVowelConsonantSequence(config.cipherPhrase));
+              }
+            } else {
+              genericCustomSlot.classList.remove('is-message');
+              genericCustomSlot.innerHTML = config.customHtml || '';
+            }
+          }
+
+          switchView(screenApp, screenLogin);
+          window.scrollTo({ top: 0, behavior: 'instant' });
+        }
+
+        function returnToLogin() {
+          activePageId = null;
+          passcodeInput.value = '';
+          passcodeInput.type = 'password';
+          togglePasscodeBtn.setAttribute('aria-pressed', 'false');
+          iconEyeOpen.style.display = 'block';
+          iconEyeClosed.style.display = 'none';
+          loginError.classList.remove('is-visible');
+          switchView(screenLogin, screenApp);
+          setTimeout(() => passcodeInput.focus(), 210);
+        }
+
+        /* ===================================================================
+           9. EVENTI
+           =================================================================== */
+        gateForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const normalized = fullnameInput.value.trim().replace(/\s+/g, ' ').toLowerCase();
+
+          if (normalized !== 'lucia trotta') {
+            gateError.classList.add('is-visible');
+            fullnameInput.classList.remove('shake');
+            void fullnameInput.offsetWidth;
+            fullnameInput.classList.add('shake');
+            fullnameInput.select();
+            return;
+          }
+
+          gateError.classList.remove('is-visible');
+          switchView(screenLogin, screenGate);
+          setTimeout(() => passcodeInput.focus(), 220);
+        });
+
+        fullnameInput.addEventListener('input', () => {
+          gateError.classList.remove('is-visible');
+        });
+
+        loginForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const key = passcodeInput.value.trim().replace(/\s+/g, ' ').toUpperCase();
+          const matched = ACCESS_KEYS_CONFIG[key];
+
+          if (!matched) {
+            loginErrorText.textContent = 'Chiave errata';
+            loginError.classList.add('is-visible');
+            passcodeInput.classList.remove('shake');
+            void passcodeInput.offsetWidth;
+            passcodeInput.classList.add('shake');
+            passcodeInput.select();
+            return;
+          }
+
+          loginError.classList.remove('is-visible');
+          openPageByConfig(matched);
+        });
+
+        passcodeInput.addEventListener('input', () => {
+          loginError.classList.remove('is-visible');
+        });
+
+        togglePasscodeBtn.addEventListener('click', () => {
+          const isHidden = passcodeInput.type === 'password';
+          passcodeInput.type = isHidden ? 'text' : 'password';
+          togglePasscodeBtn.setAttribute('aria-pressed', String(isHidden));
+          iconEyeOpen.style.display = isHidden ? 'none' : 'block';
+          iconEyeClosed.style.display = isHidden ? 'block' : 'none';
+          passcodeInput.focus();
+        });
+
+        logoutBtn.addEventListener('click', returnToLogin);
+        shuffleBtn.addEventListener('click', shuffleBoard);
+        downloadPdfBtn.addEventListener('click', exportWheelToPdf);
+      })();
+    </script>
+  </body>
+</html>
